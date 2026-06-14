@@ -1256,3 +1256,72 @@ img { max-width: 100%; }
 .mob-nav-item.active svg { fill: var(--play-blue); }
 .mob-nav-item:hover { color: var(--play-blue); }
 
+/* =====================================================
+   VIDEO IN SCREENSHOTS CAROUSEL
+   ===================================================== */
+.screenshot-video-item {
+  flex-shrink: 0;
+  width: 300px;
+  border-radius: 12px;
+  overflow: hidden;
+  border: 2px solid var(--play-blue);
+  box-shadow: 0 4px 16px rgba(26,115,232,0.25);
+  position: relative;
+  background: #000;
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+.screenshot-video-item:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 10px 28px rgba(26,115,232,0.35);
+}
+.screenshot-video-item video {
+  width: 100%;
+  height: 360px;
+  object-fit: cover;
+  display: block;
+  background: #000;
+}
+
+/* =====================================================
+   VIDEO REVIEW CARD IN RATINGS SECTION
+   ===================================================== */
+.video-review-card {
+  background: #f8f9ff;
+  border: 1px solid #c5d9f8;
+  border-radius: 16px;
+  padding: 20px !important;
+  margin-bottom: 16px;
+  max-width: 680px;
+}
+
+.video-review-container {
+  position: relative;
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 14px 0 12px;
+  background: #000;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+}
+
+.video-review-container video {
+  width: 100%;
+  max-height: 380px;
+  object-fit: contain;
+  display: block;
+  background: #000;
+}
+
+.video-review-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  background: rgba(26,115,232,0.9);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 4px 12px;
+  border-radius: 20px;
+  backdrop-filter: blur(4px);
+  pointer-events: none;
+}
+
