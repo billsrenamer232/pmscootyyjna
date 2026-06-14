@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Play Store Admin – Universal Updater</title>
+  <meta name="description" content="Universal admin panel — pick a project folder and update its APK, icon and index.html in one click." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0d0f1a;
+      --surface:   #151929;
+      --card:      #1c2035;
+      --border:    #2a3050;
+      --accent:    #4f8ef7;
+      --accent2:   #a78bfa;
+      --success:   #34d399;
+      --warning:   #fbbf24;
+      --danger:    #f87171;
+      --text:      #e8eaf6;
+      --muted:     #8892b0;
+      --radius:    16px;
+      --radius-sm: 10px;
+    }
+
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg); color: var(--text);
+      min-height: 100vh; overflow-x: hidden;
+    }
+
+    /* ── BG ORBS ──────────────────────────────────────── */
+    .bg-orbs { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(80px); opacity: 0.18; animation: float 12s ease-in-out infinite; }
+    .orb1 { width:500px; height:500px; background:#4f8ef7; top:-150px; left:-100px; }
+    .orb2 { width:400px; height:400px; background:#a78bfa; bottom:-100px; right:-80px; animation-delay:4s; }
+    .orb3 { width:300px; height:300px; background:#34d399; top:40%; left:50%; animation-delay:8s; }
+    @keyframes float {
+      0%,100%{ transform:translate(0,0) scale(1); }
+      33%    { transform:translate(30px,-30px) scale(1.05); }
+      66%    { transform:translate(-20px,20px) scale(0.97); }
+    }
+
+    /* ── LAYOUT ───────────────────────────────────────── */
+    .wrapper { position:relative; z-index:1; max-width:860px; margin:0 auto; padding:32px 20px 80px; }
+
+    /* ── HEADER ───────────────────────────────────────── */
+    .admin-header { display:flex; align-items:center; gap:16px; margin-bottom:32px; }
+    .header-logo {
+      width:48px; height:48px; border-radius:14px;
+      background: linear-gradient(135deg,#4f8ef7,#a78bfa);
+      display:flex; align-items:center; justify-content:center;
+      box-shadow:0 8px 32px rgba(79,142,247,0.35); flex-shrink:0;
+    }
+    .header-text h1 {
+      font-size:1.5rem; font-weight:800;
+      background:linear-gradient(90deg,#4f8ef7,#a78bfa);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+    }
+    .header-text p { font-size:0.85rem; color:var(--muted); margin-top:2px; }
+
+    /* ── INFO BANNER ──────────────────────────────────── */
+    .info-banner {
+      background:rgba(79,142,247,0.07); border:1px solid rgba(79,142,247,0.25);
+      border-radius:var(--radius-sm); padding:14px 18px;
+      display:flex; align-items:flex-start; gap:12px;
+      margin-bottom:28px; font-size:0.82rem; color:var(--muted); line-height:1.6;
+    }
+    .info-banner .ib-icon { font-size:1.3rem; flex-shrink:0; }
+    .info-banner strong { color:var(--accent); }
+    .info-banner code { background:rgba(79,142,247,0.12); padding:1px 5px; border-radius:4px; font-size:0.8rem; }
+
+    /* ── SECTION CARD ─────────────────────────────────── */
+    .section-card {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:var(--radius); padding:28px; margin-bottom:24px;
+      position:relative; overflow:hidden; transition:border-color 0.3s,box-shadow 0.3s;
+    }
+    .section-card::before {
+      content:''; position:absolute; top:0; left:0; right:0; height:2px;
+      background:linear-gradient(90deg,var(--accent),var(--accent2)); opacity:0; transition:opacity 0.3s;
+    }
+    .section-card:hover::before { opacity:1; }
+    .section-card:hover { border-color:rgba(79,142,247,0.35); box-shadow:0 8px 40px rgba(79,142,247,0.12); }
+
+    .section-label { display:flex; align-items:center; gap:10px; margin-bottom:20px; }
+    .section-label .icon-badge {
+      width:36px; height:36px; border-radius:10px;
+      display:flex; align-items:center; justify-content:center; font-size:1.1rem; flex-shrink:0;
+    }
+    .icon-folder { background:rgba(251,191,36,0.15); }
+    .icon-apk    { background:rgba(79,142,247,0.15); }
+    .icon-image  { background:rgba(167,139,250,0.15); }
+    .icon-apply  { background:rgba(52,211,153,0.15); }
+    .section-label h2 { font-size:1.05rem; font-weight:700; }
+    .section-label p  { font-size:0.8rem; color:var(--muted); margin-top:2px; }
+
+    /* ── FOLDER PICKER BUTTON ─────────────────────────── */
+    .folder-pick-btn {
+      width:100%; padding:28px 24px;
+      background:rgba(251,191,36,0.05); border:2px dashed rgba(251,191,36,0.4);
+      border-radius:var(--radius-sm); cursor:pointer; text-align:center;
+      transition:all 0.25s ease; color:var(--text);
+    }
+    .folder-pick-btn:hover {
+      background:rgba(251,191,36,0.1); border-color:var(--warning);
+      transform:translateY(-2px); box-shadow:0 6px 24px rgba(251,191,36,0.1);
+    }
+    .folder-pick-btn .pick-icon { font-size:2.4rem; display:block; margin-bottom:10px; transition:transform 0.3s; }
+    .folder-pick-btn:hover .pick-icon { transform:scale(1.12); }
+    .folder-pick-btn .pick-title { font-size:0.95rem; font-weight:600; }
+    .folder-pick-btn .pick-sub   { font-size:0.78rem; color:var(--muted); margin-top:4px; }
+
+    /* ── FOLDER INFO ──────────────────────────────────── */
+    .folder-info {
+      display:none; margin-top:16px; background:var(--surface);
+      border:1px solid rgba(251,191,36,0.3); border-radius:var(--radius-sm);
+      padding:16px 18px; gap:14px; animation:slideIn 0.3s ease;
+    }
+    .folder-info.show { display:flex; align-items:flex-start; }
+    .fi-icon { font-size:1.8rem; flex-shrink:0; }
+    .fi-details { flex:1; min-width:0; }
+    .fi-name { font-size:0.95rem; font-weight:700; color:var(--warning); word-break:break-all; }
+    .fi-meta { font-size:0.75rem; color:var(--muted); margin-top:4px; }
+    .fi-chips { display:flex; gap:8px; flex-wrap:wrap; margin-top:10px; }
+    .fi-chip {
+      background:var(--card); border:1px solid var(--border);
+      border-radius:6px; padding:4px 10px; font-size:0.72rem; color:var(--muted);
+    }
+    .fi-chip strong { color:var(--text); }
+    .fi-chip.found  { border-color:rgba(52,211,153,0.3); }
+    .fi-chip.missing{ border-color:rgba(248,113,113,0.3); color:var(--danger); }
+
+    .clear-folder-btn {
+      background:none; border:none; cursor:pointer; color:var(--muted);
+      padding:4px; border-radius:6px; transition:all 0.2s; flex-shrink:0;
+    }
+    .clear-folder-btn:hover { color:var(--danger); background:rgba(248,113,113,0.1); }
+
+    /* ── DROP ZONE ────────────────────────────────────── */
+    .drop-zone {
+      border:2px dashed var(--border); border-radius:var(--radius-sm);
+      padding:36px 24px; text-align:center; cursor:pointer;
+      transition:all 0.25s; position:relative; background:rgba(255,255,255,0.02); width:100%;
+    }
+    .drop-zone:hover, .drop-zone.dragover {
+      border-color:var(--accent); background:rgba(79,142,247,0.06); transform:translateY(-2px);
+    }
+    .drop-zone input[type="file"] { position:absolute; inset:0; width:100%; height:100%; opacity:0; cursor:pointer; }
+    .drop-icon { font-size:2.2rem; margin-bottom:10px; display:block; transition:transform 0.3s; }
+    .drop-zone:hover .drop-icon { transform:scale(1.15); }
+    .drop-title { font-size:0.95rem; font-weight:600; }
+    .drop-sub   { font-size:0.78rem; color:var(--muted); margin-top:4px; }
+
+    /* ── FILE INFO CARD ───────────────────────────────── */
+    .file-info-card {
+      display:none; margin-top:16px; background:var(--surface);
+      border:1px solid var(--border); border-radius:var(--radius-sm);
+      padding:14px 16px; align-items:center; gap:12px; animation:slideIn 0.3s ease;
+    }
+    .file-info-card.show { display:flex; }
+    @keyframes slideIn {
+      from { opacity:0; transform:translateY(8px); }
+      to   { opacity:1; transform:translateY(0); }
+    }
+    .file-info-icon { font-size:1.6rem; flex-shrink:0; }
+    .file-info-details { flex:1; min-width:0; }
+    .file-info-name { font-size:0.88rem; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .file-info-size { font-size:0.75rem; color:var(--muted); margin-top:2px; }
+    .file-info-status {
+      display:flex; align-items:center; gap:5px; font-size:0.75rem; font-weight:600;
+      color:var(--success); background:rgba(52,211,153,0.1); padding:4px 10px; border-radius:20px; white-space:nowrap;
+    }
+    .clear-btn {
+      background:none; border:none; cursor:pointer; color:var(--muted);
+      padding:4px; border-radius:6px; display:flex; align-items:center; justify-content:center;
+      transition:all 0.2s; flex-shrink:0;
+    }
+    .clear-btn:hover { color:var(--danger); background:rgba(248,113,113,0.1); }
+
+    /* ── COMPARE STRIP ────────────────────────────────── */
+    .compare-strip { display:none; gap:12px; margin-top:16px; }
+    .compare-strip.show { display:flex; }
+    .compare-item { flex:1; background:var(--surface); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px; text-align:center; }
+    .compare-item img { width:56px; height:56px; border-radius:14px; object-fit:cover; display:block; margin:0 auto 8px; }
+    .compare-item .compare-label { font-size:0.7rem; color:var(--muted); }
+    .compare-item .compare-name  { font-size:0.78rem; font-weight:600; margin-top:2px; word-break:break-all; }
+    .compare-arrow { display:flex; align-items:center; color:var(--accent); font-size:1.4rem; flex-shrink:0; align-self:center; }
+
+    /* ── PROGRESS BAR ─────────────────────────────────── */
+    .progress-wrap { display:none; margin-top:12px; }
+    .progress-wrap.show { display:block; }
+    .progress-bar-track { height:4px; background:var(--border); border-radius:2px; overflow:hidden; }
+    .progress-bar-fill  { height:100%; width:0%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:2px; transition:width 0.1s linear; }
+    .progress-label { font-size:0.72rem; color:var(--muted); margin-top:6px; text-align:right; }
+
+    /* ── STATUS MESSAGE ───────────────────────────────── */
+    .status-msg {
+      display:none; align-items:center; gap:8px; padding:10px 14px;
+      border-radius:var(--radius-sm); font-size:0.82rem; font-weight:500; margin-top:12px; animation:slideIn 0.3s ease;
+    }
+    .status-msg.show    { display:flex; }
+    .status-msg.success { background:rgba(52,211,153,0.1);  color:var(--success); border:1px solid rgba(52,211,153,0.25); }
+    .status-msg.warning { background:rgba(251,191,36,0.1);  color:var(--warning); border:1px solid rgba(251,191,36,0.25); }
+    .status-msg.info    { background:rgba(79,142,247,0.1);  color:var(--accent);  border:1px solid rgba(79,142,247,0.25); }
+
+    /* ── APPLY SECTION ────────────────────────────────── */
+    .apply-grid { display:grid; grid-template-columns:repeat(3,1fr); gap:12px; }
+    @media(max-width:600px){ .apply-grid{ grid-template-columns:1fr; } }
+    .apply-item {
+      background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:14px 16px; display:flex; align-items:center; gap:10px;
+    }
+    .apply-dot { width:10px; height:10px; border-radius:50%; flex-shrink:0; background:var(--border); transition:background 0.3s,box-shadow 0.3s; }
+    .apply-dot.active   { background:var(--success); box-shadow:0 0 0 3px rgba(52,211,153,0.25); }
+    .apply-dot.inactive { background:var(--danger); }
+    .apply-item-text .apply-item-label { font-size:0.78rem; color:var(--muted); }
+    .apply-item-text .apply-item-val   { font-size:0.82rem; font-weight:600; margin-top:2px; word-break:break-all; }
+
+    /* ── WHAT WILL HAPPEN LIST ────────────────────────── */
+    .will-happen {
+      margin-top:16px; background:var(--surface); border:1px solid var(--border);
+      border-radius:var(--radius-sm); padding:14px 16px;
+    }
+    .will-happen-title { font-size:0.78rem; color:var(--muted); margin-bottom:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.05em; }
+    .wh-item {
+      display:flex; align-items:center; gap:10px;
+      font-size:0.82rem; padding:6px 0; border-bottom:1px solid rgba(255,255,255,0.04);
+    }
+    .wh-item:last-child { border-bottom:none; }
+    .wh-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; background:var(--border); }
+    .wh-dot.yes { background:var(--success); }
+    .wh-dot.no  { background:var(--muted); }
+    .wh-text { color:var(--muted); }
+    .wh-text.yes { color:var(--text); }
+
+    .btn-apply {
+      width:100%; margin-top:20px; padding:16px 24px;
+      background:linear-gradient(135deg,#4f8ef7,#a78bfa); color:#fff;
+      font-size:0.95rem; font-weight:700; border:none; border-radius:var(--radius-sm);
+      cursor:pointer; display:flex; align-items:center; justify-content:center; gap:10px;
+      transition:all 0.25s; box-shadow:0 6px 24px rgba(79,142,247,0.35); position:relative; overflow:hidden;
+    }
+    .btn-apply::before { content:''; position:absolute; inset:0; background:linear-gradient(135deg,#6fa3ff,#c4b5fd); opacity:0; transition:opacity 0.25s; }
+    .btn-apply:hover::before { opacity:1; }
+    .btn-apply:hover  { transform:translateY(-2px); box-shadow:0 10px 32px rgba(79,142,247,0.5); }
+    .btn-apply:active { transform:translateY(0); }
+    .btn-apply span, .btn-apply svg { position:relative; z-index:1; }
+    .btn-apply:disabled { opacity:0.5; cursor:not-allowed; transform:none; box-shadow:none; }
+
+    .btn-clear-all {
+      width:100%; margin-top:12px; padding:12px 24px; background:transparent;
+      color:var(--muted); font-size:0.85rem; font-weight:500;
+      border:1px solid var(--border); border-radius:var(--radius-sm);
+      cursor:pointer; display:flex; align-items:center; justify-content:center; gap:8px; transition:all 0.25s;
+    }
+    .btn-clear-all:hover { color:var(--danger); border-color:rgba(248,113,113,0.5); background:rgba(248,113,113,0.06); }
+
+    /* ── TOAST ────────────────────────────────────────── */
+    .toast-container {
+      position:fixed; bottom:24px; left:50%; transform:translateX(-50%);
+      z-index:9999; display:flex; flex-direction:column; align-items:center; gap:8px; pointer-events:none;
+    }
+    .toast-pill {
+      padding:10px 20px; background:#1e2540; border:1px solid var(--border);
+      border-radius:999px; color:var(--text); font-size:0.84rem; font-weight:500;
+      box-shadow:0 8px 32px rgba(0,0,0,0.5); display:flex; align-items:center; gap:8px;
+      opacity:0; transform:translateY(12px); transition:opacity 0.25s,transform 0.25s; pointer-events:auto;
+    }
+    .toast-pill.show    { opacity:1; transform:translateY(0); }
+    .toast-pill.success { border-color:rgba(52,211,153,0.4); }
+    .toast-pill.error   { border-color:rgba(248,113,113,0.4); }
+
+    ::-webkit-scrollbar { width:6px; }
+    ::-webkit-scrollbar-track { background:var(--bg); }
+    ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+    ::-webkit-scrollbar-thumb:hover { background:var(--accent); }
+
+    .admin-footer { text-align:center; color:var(--muted); font-size:0.78rem; margin-top:48px; padding-top:20px; border-top:1px solid var(--border); }
+  </style>
+</head>
+
+<body>
+
+  <div class="bg-orbs" aria-hidden="true">
+    <div class="orb orb1"></div>
+    <div class="orb orb2"></div>
+    <div class="orb orb3"></div>
+  </div>
+
+  <div class="wrapper">
+
+    <!-- ── HEADER ──────────────────────────────────────── -->
+    <header class="admin-header">
+      <div class="header-logo" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26" fill="white">
+          <path d="M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4zm-2 16l-4-4 1.41-1.41L10 14.17l6.59-6.59L18 9l-8 8z"/>
+        </svg>
+      </div>
+      <div class="header-text">
+        <h1>Universal App Updater</h1>
+        <p>Pick any project folder — APK, icon &amp; index.html all updated automatically</p>
+      </div>
+    </header>
+
+    <!-- ── INFO BANNER ─────────────────────────────────── -->
+    <div class="info-banner">
+      <span class="ib-icon">💡</span>
+      <div>
+        <strong>How it works:</strong> Pick the <code>project folder</code> that contains your <code>index.html</code>. The tool reads what's already in it, then copies your new APK &amp; icon <em>directly into that folder</em> and patches <code>index.html</code> automatically — all in one click.
+      </div>
+    </div>
+
+    <!-- ── STEP 1: PROJECT FOLDER ──────────────────────── -->
+    <div class="section-card">
+      <div class="section-label">
+        <div class="icon-badge icon-folder">📂</div>
+        <div>
+          <h2>Step 1 — Pick Project Folder</h2>
+          <p>Select the folder that contains your <code>index.html</code> — the tool will read &amp; write everything inside it</p>
+        </div>
+      </div>
+
+      <button class="folder-pick-btn" id="folderPickBtn" aria-label="Pick project folder">
+        <span class="pick-icon">📂</span>
+        <div class="pick-title">Click to pick your project folder</div>
+        <div class="pick-sub">e.g. <code>playstore-main/</code> &nbsp;·&nbsp; Works with any folder on your computer</div>
+      </button>
+
+      <div class="folder-info" id="folderInfo">
+        <div class="fi-icon">📁</div>
+        <div class="fi-details">
+          <div class="fi-name" id="folderName">—</div>
+          <div class="fi-meta" id="folderMeta">Scanning contents…</div>
+          <div class="fi-chips" id="folderChips"></div>
+        </div>
+        <button class="clear-folder-btn" id="clearFolderBtn" aria-label="Remove folder">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: APK FILE ────────────────────────────── -->
+    <div class="section-card" id="apkCard">
+      <div class="section-label">
+        <div class="icon-badge icon-apk">📦</div>
+        <div>
+          <h2>Step 2 — New APK File</h2>
+          <p>Drag in your new <code>.apk</code> — it will be <strong>copied into the project folder</strong></p>
+        </div>
+      </div>
+
+      <div class="drop-zone" id="apkDropZone" role="button" aria-label="Upload APK file" tabindex="0">
+        <input type="file" id="apkInput" accept=".apk" aria-label="Select APK file" />
+        <span class="drop-icon">📦</span>
+        <div class="drop-title">Drag &amp; drop your APK here</div>
+        <div class="drop-sub">or click to browse &nbsp;·&nbsp; <strong>.apk</strong> files only</div>
+      </div>
+
+      <div class="progress-wrap" id="apkProgress">
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="apkProgressFill"></div></div>
+        <div class="progress-label" id="apkProgressLabel">Processing…</div>
+      </div>
+
+      <div class="file-info-card" id="apkInfoCard">
+        <div class="file-info-icon">📦</div>
+        <div class="file-info-details">
+          <div class="file-info-name" id="apkFileName">—</div>
+          <div class="file-info-size" id="apkFileSize">—</div>
+        </div>
+        <div class="file-info-status">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          Ready
+        </div>
+        <button class="clear-btn" id="apkClearBtn" aria-label="Remove APK">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 3: ICON FILE ───────────────────────────── -->
+    <div class="section-card" id="iconCard">
+      <div class="section-label">
+        <div class="icon-badge icon-image">🖼️</div>
+        <div>
+          <h2>Step 3 — New App Icon <span style="font-size:0.75rem;font-weight:400;color:var(--muted)">(optional)</span></h2>
+          <p>Drag in your new icon — it will be <strong>copied into the project folder</strong></p>
+        </div>
+      </div>
+
+      <div class="drop-zone" id="iconDropZone" role="button" aria-label="Upload app icon" tabindex="0">
+        <input type="file" id="iconInput" accept="image/*" aria-label="Select icon image" />
+        <span class="drop-icon">🖼️</span>
+        <div class="drop-title">Drag &amp; drop your icon here</div>
+        <div class="drop-sub">or click to browse &nbsp;·&nbsp; JPG, PNG, WebP, etc.</div>
+      </div>
+
+      <div class="progress-wrap" id="iconProgress">
+        <div class="progress-bar-track"><div class="progress-bar-fill" id="iconProgressFill"></div></div>
+        <div class="progress-label" id="iconProgressLabel">Processing…</div>
+      </div>
+
+      <div class="compare-strip" id="iconCompare">
+        <div class="compare-item">
+          <div id="currentIconPlaceholder" style="width:56px;height:56px;border-radius:14px;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:1.4rem;margin:0 auto 8px">🖼️</div>
+          <div class="compare-label">Current Icon</div>
+          <div class="compare-name" id="currentIconName">—</div>
+        </div>
+        <div class="compare-arrow">→</div>
+        <div class="compare-item">
+          <img src="" alt="New icon" id="newIconImg" style="width:56px;height:56px;border-radius:14px;object-fit:cover;display:block;margin:0 auto 8px" />
+          <div class="compare-label">New Icon</div>
+          <div class="compare-name" id="newIconName">—</div>
+        </div>
+      </div>
+
+      <div class="file-info-card" id="iconInfoCard">
+        <div class="file-info-icon">🖼️</div>
+        <div class="file-info-details">
+          <div class="file-info-name" id="iconFileName">—</div>
+          <div class="file-info-size" id="iconFileSize">—</div>
+        </div>
+        <div class="file-info-status">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="12" height="12" fill="currentColor"><path d="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z"/></svg>
+          Ready
+        </div>
+        <button class="clear-btn" id="iconClearBtn" aria-label="Remove icon">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- ── STEP 4: APPLY ────────────────────────────────── -->
+    <div class="section-card" id="applyCard">
+      <div class="section-label">
+        <div class="icon-badge icon-apply">⚡</div>
+        <div>
+          <h2>Step 4 — Apply All Changes</h2>
+          <p>Everything happens inside the project folder automatically</p>
+        </div>
+      </div>
+
+      <div class="apply-grid">
+        <div class="apply-item">
+          <div class="apply-dot" id="folderStatusDot"></div>
+          <div class="apply-item-text">
+            <div class="apply-item-label">Project Folder</div>
+            <div class="apply-item-val" id="folderStatusVal">Not selected</div>
+          </div>
+        </div>
+        <div class="apply-item">
+          <div class="apply-dot" id="apkStatusDot"></div>
+          <div class="apply-item-text">
+            <div class="apply-item-label">New APK</div>
+            <div class="apply-item-val" id="apkStatusVal">Not selected</div>
+          </div>
+        </div>
+        <div class="apply-item">
+          <div class="apply-dot" id="iconStatusDot"></div>
+          <div class="apply-item-text">
+            <div class="apply-item-label">New Icon</div>
+            <div class="apply-item-val" id="iconStatusVal">Not selected</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- What will happen preview -->
+      <div class="will-happen" id="willHappen" style="display:none">
+        <div class="will-happen-title">What will happen when you click Apply</div>
+        <div class="wh-item" id="wh-apk">
+          <div class="wh-dot no" id="wh-apk-dot"></div>
+          <div class="wh-text" id="wh-apk-text">No APK staged</div>
+        </div>
+        <div class="wh-item" id="wh-icon">
+          <div class="wh-dot no" id="wh-icon-dot"></div>
+          <div class="wh-text" id="wh-icon-text">No icon staged</div>
+        </div>
+        <div class="wh-item">
+          <div class="wh-dot yes"></div>
+          <div class="wh-text yes" id="wh-html-text"><code>index.html</code> will be patched and saved in the folder</div>
+        </div>
+      </div>
+
+      <button class="btn-apply" id="applyBtn" disabled aria-label="Apply all changes">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M17 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.1 0 2-.9 2-2V7l-4-4zm-5 16c-1.66 0-3-1.34-3-3s1.34-3 3-3 3 1.34 3 3-1.34 3-3 3zm3-10H5V5h10v4z"/></svg>
+        <span>Apply Changes to Folder</span>
+      </button>
+
+      <button class="btn-clear-all" id="clearAllBtn" aria-label="Reset everything">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+        Reset Everything
+      </button>
+    </div>
+
+    <footer class="admin-footer">
+      <p>Universal App Updater &nbsp;·&nbsp; All operations run locally in your browser &nbsp;·&nbsp; No data is uploaded anywhere</p>
+    </footer>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script>
+    'use strict';
+
+    /* ── STATE ──────────────────────────────────────────── */
+    let state = {
+      folderHandle: null,   // FileSystemDirectoryHandle – the project folder
+      folderName:   null,
+      indexHandle:  null,   // FileSystemFileHandle – index.html inside folder
+      apkFile:      null,   // staged APK File object
+      apkName:      null,
+      iconFile:     null,   // staged icon File object
+      iconName:     null,
+    };
+
+    // What we found already in index.html
+    let detectedCtx = { apkName: null, iconSrc: null };
+
+    /* ── HELPERS ────────────────────────────────────────── */
+    const $ = id => document.getElementById(id);
+
+    function showToast(msg, type = 'default', duration = 3500) {
+      const pill = document.createElement('div');
+      pill.className = `toast-pill ${type}`;
+      const icon = type === 'success' ? '✅' : type === 'error' ? '❌' : 'ℹ️';
+      pill.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+      $('toastContainer').appendChild(pill);
+      requestAnimationFrame(() => requestAnimationFrame(() => pill.classList.add('show')));
+      setTimeout(() => { pill.classList.remove('show'); setTimeout(() => pill.remove(), 300); }, duration);
+    }
+
+    function formatSize(b) {
+      if (b < 1024) return b + ' B';
+      if (b < 1024*1024) return (b/1024).toFixed(1) + ' KB';
+      return (b/(1024*1024)).toFixed(2) + ' MB';
+    }
+
+    function runProgress(fillEl, labelEl, wrapEl, onDone) {
+      wrapEl.classList.add('show');
+      let pct = 0;
+      const iv = setInterval(() => {
+        pct += Math.random() * 25;
+        if (pct >= 100) { pct = 100; clearInterval(iv); setTimeout(onDone, 200); }
+        fillEl.style.width = pct + '%';
+        labelEl.textContent = Math.floor(pct) + '%';
+      }, 80);
+    }
+
+    /* ── DETECT CURRENT VALUES IN index.html ────────────── */
+    function detectApkFilename(html) {
+      const m = html.match(/href="([^"]*\.apk)"/i);
+      return m ? m[1] : null;
+    }
+
+    function detectIconSrc(html) {
+      let m = html.match(/id="appIcon"[^>]*src="([^"]+)"/i)
+           || html.match(/src="([^"]+)"[^>]*id="appIcon"/i);
+      if (m) return m[1];
+      m = html.match(/src="([^"]*(?:app.?icon|appicon|app-icon|icon|logo)\.[a-z]{2,5})"/i);
+      return m ? m[1] : null;
+    }
+
+    /* ── PATCH HTML ─────────────────────────────────────── */
+    /*
+     * Universal patcher — works with any index.html structure.
+     * Replaces APK references by targeting the EXACT old filename first,
+     * then falls back to any *.apk pattern.
+     * Replaces icon src by targeting the EXACT old src first,
+     * then sweeps common icon-name patterns.
+     */
+    function patchHtml(html) {
+      // ── APK ───────────────────────────────────────────
+      if (state.apkName) {
+        if (detectedCtx.apkName) {
+          // Replace the exact old filename
+          const esc = detectedCtx.apkName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          html = html.replace(new RegExp(esc, 'g'), state.apkName);
+        }
+        // Also sweep any remaining .apk references in href/download/data attrs
+        html = html.replace(/href="[^"]*\.apk"/gi,     `href="${state.apkName}"`);
+        html = html.replace(/download="[^"]*\.apk"/gi, `download="${state.apkName}"`);
+        html = html.replace(/(data-[a-z-]+=)"[^"]*\.apk"/gi, `$1"${state.apkName}"`);
+      }
+
+      // ── Icon ──────────────────────────────────────────
+      if (state.iconName) {
+        if (detectedCtx.iconSrc) {
+          const esc = detectedCtx.iconSrc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          html = html.replace(new RegExp(`src="${esc}"`, 'g'), `src="${state.iconName}"`);
+        }
+        // Sweep common icon patterns too
+        html = html.replace(
+          /src="[^"]*(?:app.?icon|appicon|app-icon|icon|logo)\.[a-z]{2,5}"/gi,
+          `src="${state.iconName}"`
+        );
+      }
+
+      return html;
+    }
+
+    /* ── UPDATE UI STATUS ───────────────────────────────── */
+    function updateStatus() {
+      const hasFolder = !!state.folderHandle;
+      const hasApk    = !!state.apkName;
+      const hasIcon   = !!state.iconName;
+
+      $('folderStatusDot').className = 'apply-dot ' + (hasFolder ? 'active' : 'inactive');
+      $('apkStatusDot').className    = 'apply-dot ' + (hasApk   ? 'active' : 'inactive');
+      $('iconStatusDot').className   = 'apply-dot ' + (hasIcon  ? 'active' : 'inactive');
+      $('folderStatusVal').textContent = hasFolder ? state.folderName  : 'Not selected';
+      $('apkStatusVal').textContent    = hasApk   ? state.apkName     : 'Not selected';
+      $('iconStatusVal').textContent   = hasIcon  ? state.iconName    : 'Not selected (optional)';
+
+      // "What will happen" preview
+      if (hasFolder) {
+        $('willHappen').style.display = 'block';
+        if (hasApk) {
+          $('wh-apk-dot').className = 'wh-dot yes';
+          $('wh-apk-text').className = 'wh-text yes';
+          $('wh-apk-text').innerHTML = `<strong>${state.apkName}</strong> will be copied into <code>${state.folderName}/</code>`;
+        } else {
+          $('wh-apk-dot').className = 'wh-dot no';
+          $('wh-apk-text').className = 'wh-text';
+          $('wh-apk-text').textContent = 'No APK staged — APK link in index.html unchanged';
+        }
+        if (hasIcon) {
+          $('wh-icon-dot').className = 'wh-dot yes';
+          $('wh-icon-text').className = 'wh-text yes';
+          $('wh-icon-text').innerHTML = `<strong>${state.iconName}</strong> will be copied into <code>${state.folderName}/</code>`;
+        } else {
+          $('wh-icon-dot').className = 'wh-dot no';
+          $('wh-icon-text').className = 'wh-text';
+          $('wh-icon-text').textContent = 'No icon staged — icon in index.html unchanged';
+        }
+      } else {
+        $('willHappen').style.display = 'none';
+      }
+
+      applyBtn.disabled = !(hasFolder && (hasApk || hasIcon));
+    }
+
+    /* ── STEP 1: FOLDER PICKER ──────────────────────────── */
+    async function pickFolder() {
+      try {
+        const handle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        state.folderHandle = handle;
+        state.folderName   = handle.name;
+
+        $('folderName').textContent = handle.name;
+        $('folderMeta').textContent = 'Scanning…';
+        $('folderChips').innerHTML  = '';
+        $('folderInfo').classList.add('show');
+        $('folderPickBtn').style.display = 'none';
+
+        // Scan folder for index.html and current APK/icon
+        detectedCtx = { apkName: null, iconSrc: null };
+        state.indexHandle = null;
+        let indexFound = false, apkFound = null, iconFound = null;
+
+        for await (const [name, fh] of handle.entries()) {
+          if (name === 'index.html' && fh.kind === 'file') {
+            state.indexHandle = fh;
+            indexFound = true;
+            // Read and analyse it
+            const file = await fh.getFile();
+            const html = await file.text();
+            detectedCtx.apkName = detectApkFilename(html);
+            detectedCtx.iconSrc = detectIconSrc(html);
+          }
+          if (name.toLowerCase().endsWith('.apk') && fh.kind === 'file') apkFound = name;
+          if (/\.(jpe?g|png|webp|gif|svg)$/i.test(name) && fh.kind === 'file' && !iconFound) iconFound = name;
+        }
+
+        // Build chips
+        const chips = $('folderChips');
+        addChip(chips, '📄 index.html', indexFound);
+        if (detectedCtx.apkName) addChip(chips, `📦 ${detectedCtx.apkName}`, true);
+        else                      addChip(chips, '📦 No APK found', false);
+        if (detectedCtx.iconSrc) {
+          addChip(chips, `🖼️ ${detectedCtx.iconSrc}`, true);
+          $('currentIconName').textContent = detectedCtx.iconSrc;
+        }
+
+        $('folderMeta').textContent = indexFound
+          ? `index.html found · Current APK: ${detectedCtx.apkName || 'unknown'}`
+          : '⚠️ No index.html found in this folder';
+
+        if (!indexFound) showToast('No index.html found in this folder', 'error');
+        else showToast(`Folder "${handle.name}" linked successfully`, 'success');
+
+        updateStatus();
+      } catch (err) {
+        if (err.name !== 'AbortError') showToast('Could not open folder: ' + err.message, 'error');
+      }
+    }
+
+    function addChip(container, label, found) {
+      const c = document.createElement('div');
+      c.className = 'fi-chip ' + (found ? 'found' : 'missing');
+      c.textContent = label;
+      container.appendChild(c);
+    }
+
+    $('folderPickBtn').addEventListener('click', pickFolder);
+    $('folderPickBtn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') pickFolder(); });
+
+    $('clearFolderBtn').addEventListener('click', () => {
+      state.folderHandle = null; state.folderName = null; state.indexHandle = null;
+      detectedCtx = { apkName: null, iconSrc: null };
+      $('folderInfo').classList.remove('show');
+      $('folderPickBtn').style.display = '';
+      updateStatus();
+      showToast('Folder cleared');
+    });
+
+    /* ── DROP ZONE SETUP ────────────────────────────────── */
+    function setupDropZone(zone, input, handler) {
+      zone.addEventListener('dragover', e => { e.preventDefault(); zone.classList.add('dragover'); });
+      zone.addEventListener('dragleave', () => zone.classList.remove('dragover'));
+      zone.addEventListener('drop', e => {
+        e.preventDefault(); zone.classList.remove('dragover');
+        if (e.dataTransfer.files[0]) handler(e.dataTransfer.files[0]);
+      });
+      zone.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') input.click(); });
+      input.addEventListener('change', () => { if (input.files[0]) handler(input.files[0]); });
+    }
+
+    /* ── STEP 2: APK ────────────────────────────────────── */
+    function handleApkFile(file) {
+      if (!file.name.toLowerCase().endsWith('.apk')) {
+        showToast('Please select a valid .apk file', 'error'); return;
+      }
+      runProgress($('apkProgressFill'), $('apkProgressLabel'), $('apkProgress'), () => {
+        $('apkProgress').classList.remove('show');
+        state.apkFile = file;
+        state.apkName = file.name;
+        $('apkFileName').textContent = file.name;
+        $('apkFileSize').textContent = formatSize(file.size) + ' · .apk';
+        $('apkInfoCard').classList.add('show');
+        updateStatus();
+        showToast(`APK "${file.name}" staged`, 'success');
+      });
+    }
+
+    $('apkClearBtn').addEventListener('click', () => {
+      state.apkFile = null; state.apkName = null;
+      $('apkInfoCard').classList.remove('show');
+      $('apkProgressFill').style.width = '0%';
+      $('apkInput').value = '';
+      updateStatus();
+      showToast('APK cleared');
+    });
+
+    setupDropZone($('apkDropZone'), $('apkInput'), handleApkFile);
+
+    /* ── STEP 3: ICON ───────────────────────────────────── */
+    function handleIconFile(file) {
+      if (!file.type.startsWith('image/')) {
+        showToast('Please select a valid image file', 'error'); return;
+      }
+      runProgress($('iconProgressFill'), $('iconProgressLabel'), $('iconProgress'), () => {
+        const reader = new FileReader();
+        reader.onload = e => {
+          $('iconProgress').classList.remove('show');
+          state.iconFile = file;
+          state.iconName = file.name;
+          $('newIconImg').src = e.target.result;
+          $('newIconName').textContent = file.name;
+          $('iconCompare').classList.add('show');
+          $('iconFileName').textContent = file.name;
+          $('iconFileSize').textContent = formatSize(file.size) + ' · ' + file.type.split('/')[1].toUpperCase();
+          $('iconInfoCard').classList.add('show');
+          updateStatus();
+          showToast(`Icon "${file.name}" staged`, 'success');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    $('iconClearBtn').addEventListener('click', () => {
+      state.iconFile = null; state.iconName = null;
+      $('iconInfoCard').classList.remove('show');
+      $('iconCompare').classList.remove('show');
+      $('iconProgressFill').style.width = '0%';
+      $('iconInput').value = '';
+      updateStatus();
+      showToast('Icon cleared');
+    });
+
+    setupDropZone($('iconDropZone'), $('iconInput'), handleIconFile);
+
+    /* ── STEP 4: APPLY ──────────────────────────────────── */
+    const applyBtn = $('applyBtn');
+
+    applyBtn.addEventListener('click', async () => {
+      if (!state.folderHandle || !state.indexHandle) {
+        showToast('Please pick a project folder first', 'error'); return;
+      }
+
+      applyBtn.disabled = true;
+      applyBtn.querySelector('span').textContent = 'Applying…';
+
+      try {
+        const results = [];
+
+        // ── 1. Copy APK into folder ───────────────────
+        if (state.apkFile) {
+          const newHandle = await state.folderHandle.getFileHandle(state.apkName, { create: true });
+          const writable  = await newHandle.createWritable();
+          await writable.write(state.apkFile);
+          await writable.close();
+          results.push(`📦 ${state.apkName} copied`);
+        }
+
+        // ── 2. Copy Icon into folder ──────────────────
+        if (state.iconFile) {
+          const newHandle = await state.folderHandle.getFileHandle(state.iconName, { create: true });
+          const writable  = await newHandle.createWritable();
+          await writable.write(state.iconFile);
+          await writable.close();
+          results.push(`🖼️ ${state.iconName} copied`);
+        }
+
+        // ── 3. Patch & save index.html in folder ─────
+        const rawFile = await state.indexHandle.getFile();
+        const rawHtml = await rawFile.text();
+        const patched = patchHtml(rawHtml);
+        const writable = await state.indexHandle.createWritable();
+        await writable.write(patched);
+        await writable.close();
+        results.push('📄 index.html patched & saved');
+
+        showToast('✅ ' + results.join(' · '), 'success', 6000);
+      } catch (err) {
+        showToast('Error: ' + err.message, 'error', 6000);
+        console.error(err);
+      } finally {
+        applyBtn.disabled = false;
+        applyBtn.querySelector('span').textContent = 'Apply Changes to Folder';
+        updateStatus();
+      }
+    });
+
+    /* ── CLEAR ALL ──────────────────────────────────────── */
+    $('clearAllBtn').addEventListener('click', () => {
+      state = { folderHandle:null, folderName:null, indexHandle:null, apkFile:null, apkName:null, iconFile:null, iconName:null };
+      detectedCtx = { apkName: null, iconSrc: null };
+      $('folderInfo').classList.remove('show');
+      $('folderPickBtn').style.display = '';
+      $('apkInfoCard').classList.remove('show');
+      $('iconInfoCard').classList.remove('show');
+      $('iconCompare').classList.remove('show');
+      $('apkInput').value = '';
+      $('iconInput').value = '';
+      updateStatus();
+      showToast('Reset complete');
+    });
+
+    /* ── INIT ───────────────────────────────────────────── */
+    updateStatus();
+
+    // Warn if FSAPI not available
+    if (typeof window.showDirectoryPicker !== 'function') {
+      $('folderPickBtn').innerHTML = `
+        <span class="pick-icon">⚠️</span>
+        <div class="pick-title" style="color:var(--warning)">Browser not supported</div>
+        <div class="pick-sub">This tool requires <strong>Chrome or Edge</strong>. Please open this file in Chrome or Edge.</div>
+      `;
+      $('folderPickBtn').style.cursor = 'default';
+      $('folderPickBtn').style.borderColor = 'rgba(251,191,36,0.5)';
+    }
+  </script>
+
+</body>
+</html>
