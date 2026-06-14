@@ -284,6 +284,10 @@
 
     .admin-footer { text-align:center; color:var(--muted); font-size:0.78rem; margin-top:48px; padding-top:20px; border-top:1px solid var(--border); }
   </style>
+  <script>
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  </script>
+  <script defer src="/_vercel/insights/script.js"></script>
 </head>
 
 <body>
@@ -588,7 +592,7 @@
         html = html.replace(/(data-[a-z-]+=)"[^"]*\.apk"/gi, `$1"${state.apkName}"`);
       }
 
-      // ── Icon ──────────────────────────────────────────
+      // ── Icon ────────────────���─────────────────────────
       if (state.iconName) {
         if (detectedCtx.iconSrc) {
           const esc = detectedCtx.iconSrc.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

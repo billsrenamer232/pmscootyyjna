@@ -1,0 +1,23 @@
+{
+  "name": "pmscootyyjna",
+  "version": "1.0.0",
+  "description": "PM Scooty Yojna - Pradhanmantri Muft Scooter Yojana 2026",
+  "main": "script.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/billsrenamer232/pmscootyyjna.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/billsrenamer232/pmscootyyjna/issues"
+  },
+  "homepage": "https://github.com/billsrenamer232/pmscootyyjna#readme",
+  "dependencies": {
+    "@vercel/analytics": "^2.0.1"
+  }
+}
